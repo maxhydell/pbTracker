@@ -1,7 +1,8 @@
 (function attachPbtrkrAuthorization(root) {
-  const ADMIN_ROLE = "clinic_admin";
-  const ADMIN_ROLES = new Set([ADMIN_ROLE]);
-  const CLINIC_ADMIN_USER_IDS = new Set(["29184436-bd03-4239-8f8a-7f2afa10aeb6"]);
+  const ADMIN_ROLE = "pbtrkr_admin";
+  const ADMIN_ROLES = new Set(["pbtrkr_admin", "pbtrkr_editor", "clinic_admin"]);
+  const ADMIN_EMAILS = new Set(["maxhydell@gmail.com"]);
+  const ADMIN_USER_IDS = new Set(["29184436-bd03-4239-8f8a-7f2afa10aeb6"]);
 
   function normalizeRole(role) {
     return typeof role === "string" ? role.trim().toLowerCase() : "";
@@ -32,7 +33,10 @@
   }
 
   function isAdminUser(user) {
-    return Boolean(user?.id && CLINIC_ADMIN_USER_IDS.has(user.id)) || isAdminRole(userRoles(user));
+    const email = typeof user?.email === "string" ? user.email.trim().toLowerCase() : "";
+    return Boolean(user?.id && ADMIN_USER_IDS.has(user.id))
+      || ADMIN_EMAILS.has(email)
+      || isAdminRole(userRoles(user));
   }
 
   function isPbtrkrEditorUser(user) {
