@@ -141,61 +141,80 @@ async function loadHtml2Canvas(){
   async function downloadPlaceholder(){
     if(!downloadEvent)return;
     const button=$("placeholder-download"),oldLabel=button.textContent;
+    let frame;
     button.disabled=true;button.textContent="Preparing screenshot…";
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     try{
-      await document.fonts.ready;
-      const card=document.querySelector("#app .demo-card");
-      if(!card)throw new Error("The Demo Day page is not ready to capture.");
-      const paddleSection=card.querySelector(".paddle-marquee")?.closest(".section");
-      if(!paddleSection)throw new Error("Could not find the paddle lineup on this Demo Day.");
-      const images=Array.from(card.querySelectorAll("img"));
-      await Promise.all(images.map(async img=>{
+      // The modal is on /demos, so render the actual public /demo/{slug} page
+      // in a same-origin iframe before trying to capture its event card.
+      frame=document.createElement("iframe");
+      frame.setAttribute("aria-hidden","true");
+      Object.assign(frame.style,{position:"fixed",left:"-20000px",top:"0",width:"1640px",height:"810px",border:"0",opacity:"0",pointerEvents:"none"});
+      frame.src=eventUrl(downloadEvent);
+      document.body.appendChild(frame);
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error("The Demo Day page took too long to load.")),20000);
+        frame.addEventListener("load",()=>{clearTimeout(timer);resolve()},{once:true});
+        frame.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("Could not open the Demo Day page for capture."))},{once:true});
+      });
+      const win=frame.contentWindow,doc=frame.contentDocument;
+      if(!win||!doc)throw new Error("Could not access the Demo Day page.");
+      let card=null,paddleSection=null;
+      const deadline=Date.now()+20000;
+      while(Date.now()<deadline){
+        card=doc.querySelector("#app .demo-card");
+        paddleSection=card?.querySelector(".paddle-marquee")?.closest(".section");
+        if(card&&paddleSection)break;
+        await wait(150);
+      }
+      if(!card||!paddleSection)throw new Error("The Demo Day page did not finish rendering its event and paddle lineup.");
+      await doc.fonts?.ready;
+      await Promise.all(Array.from(card.querySelectorAll("img")).map(async img=>{
         img.loading="eager";
         if(!img.complete)await new Promise(resolve=>{
-          img.addEventListener("load",resolve,{once:true});
-          img.addEventListener("error",resolve,{once:true});
-          setTimeout(resolve,8000);
+          img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,10000);
         });
-        if(img.complete&&img.naturalWidth>0&&img.decode){try{await img.decode();}catch{}}
+        if(img.complete&&img.naturalWidth>0&&img.decode){try{await img.decode()}catch{}}
       }));
-      const capture=await loadHtml2Canvas();
+      let capture=win.html2canvas;
+      if(typeof capture!=="function"){
+        let lastError;
+        for(const src of ["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"]){
+          try{
+            await new Promise((resolve,reject)=>{
+              const script=doc.createElement("script");script.src=src;script.async=true;
+              script.onload=()=>typeof win.html2canvas==="function"?resolve():reject(new Error("Screenshot library did not initialize."));
+              script.onerror=()=>reject(new Error("Could not load screenshot library."));
+              doc.head.appendChild(script);
+            });
+            capture=win.html2canvas;break;
+          }catch(error){lastError=error}
+        }
+        if(typeof capture!=="function")throw lastError||new Error("Screenshot library unavailable.");
+      }
       const rect=card.getBoundingClientRect();
       if(rect.width<100||rect.height<100)throw new Error("The Demo Day page has not finished laying out.");
-      const source=await capture(card,{
-        backgroundColor:null,scale:2,useCORS:true,allowTaint:false,logging:false,
-        width:Math.ceil(rect.width),height:Math.ceil(rect.height),
-        windowWidth:Math.max(document.documentElement.clientWidth,760),
-        onclone:doc=>{
-          const clone=doc.querySelector("#app .demo-card");
-          if(clone){
-            clone.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
-            clone.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none";track.style.webkitMaskImage="none";track.style.overflow="hidden"});
-            clone.querySelectorAll("img").forEach(img=>{img.loading="eager";img.style.objectFit="contain"});
-          }
+      const source=await capture(card,{backgroundColor:null,scale:2,useCORS:true,allowTaint:false,logging:false,width:Math.ceil(rect.width),height:Math.ceil(rect.height),windowWidth:1640,windowHeight:810,onclone:cloneDoc=>{
+        const clone=cloneDoc.querySelector("#app .demo-card");
+        if(clone){
+          clone.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
+          clone.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none";track.style.webkitMaskImage="none";track.style.overflow="hidden"});
+          clone.querySelectorAll("img").forEach(img=>{img.loading="eager";img.style.objectFit="contain"});
         }
-      });
+      }});
       if(!source.width||!source.height)throw new Error("Screenshot capture returned an empty image.");
-      // Fixed 1640×810 export: the card is centered and the paddle lineup starts at y=110,
-      // matching the exact viewport composition in the supplied reference.
       const width=1640,height=810,cardWidth=654,scale=cardWidth/rect.width;
       const stage=document.createElement("canvas");stage.width=width;stage.height=height;
-      const ctx=stage.getContext("2d");
-      if(!ctx)throw new Error("Could not create the screenshot canvas.");
+      const ctx=stage.getContext("2d");if(!ctx)throw new Error("Could not create the screenshot canvas.");
       ctx.fillStyle="#0b1220";ctx.fillRect(0,0,width,height);
       const glow=ctx.createRadialGradient(260,700,20,260,700,620);
       glow.addColorStop(0,"rgba(83,28,55,.20)");glow.addColorStop(1,"rgba(11,18,32,0)");
       ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
-      const sourceScale=source.width/rect.width;
-      const paddleTop=paddleSection.getBoundingClientRect().top-rect.top;
-      const x=(width-cardWidth)/2,y=110-paddleTop*scale;
-      ctx.drawImage(source,0,0,source.width,source.height,x,y,cardWidth,source.height/sourceScale*scale);
-      const link=document.createElement("a");
-      link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||downloadEvent.id)+"-screenshot.png";
-      link.href=stage.toDataURL("image/png");link.click();
-    }catch(error){
-      console.error("Demo Day screenshot failed",error);
-      notify("Screenshot failed: "+(error?.message||String(error)).slice(0,150));
-    }finally{button.disabled=false;button.textContent=oldLabel;}
+      const sourceScale=source.width/rect.width,paddleTop=paddleSection.getBoundingClientRect().top-rect.top;
+      ctx.drawImage(source,0,0,source.width,source.height,(width-cardWidth)/2,110-paddleTop*scale,cardWidth,source.height/sourceScale*scale);
+      const link=document.createElement("a");link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||downloadEvent.id)+"-screenshot.png";link.href=stage.toDataURL("image/png");link.click();
+    }catch(error){console.error("Demo Day screenshot failed",error);notify("Screenshot failed: "+(error?.message||String(error)).slice(0,150))}
+    finally{if(frame)frame.remove();button.disabled=false;button.textContent=oldLabel}
   }
   function closeAnalytics() { analyticsId++; $("visitor-analytics-modal").classList.add("is-hidden"); $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open"); if (analyticsReturn?.isConnected) analyticsReturn.focus(); analyticsReturn=null; }
   function syncSession(nextSession) {
