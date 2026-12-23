@@ -76,6 +76,7 @@
     renderEvents();
   }
   function goToAdminLogin() { location.assign("/clinic/?p=auth&next=demos"); }
+  function goToAdminCreate() { location.assign("/clinic/?p=auth&next=demos-create"); }
   account.addEventListener("click",event=>{
     event.preventDefault();
     if (session?.user) popover.classList.toggle("is-hidden"); else goToAdminLogin();
@@ -89,7 +90,7 @@
   $("create-event-button").addEventListener("click",async event=>{
     event.preventDefault();
     const {data,error}=await db.auth.getSession();
-    if(error || !isAdmin(data?.session?.user)){goToAdminLogin();return;}
+    if(error || !isAdmin(data?.session?.user)){goToAdminCreate();return;}
     location.assign("/demo/?p=create");
   });
   async function copyLink(id) {
