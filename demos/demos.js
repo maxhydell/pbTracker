@@ -36,7 +36,7 @@
     const title = event.title || "Untitled Demo Day";
     const canAdmin = isAdmin(session?.user);
     return `<article class="event-card" data-id="${esc(event.id)}">
-      ${canAdmin ? `<button class="delete-event-button" data-delete="${esc(event.id)}" data-name="${esc(title)}" aria-label="Delete demo day" title="Delete demo day">×</button>` : ""}
+      ${canAdmin ? `<a class="edit-event-icon" href="/demo/?p=edit&amp;d=${encodeURIComponent(event.id)}" aria-label="Edit demo day" title="Edit demo day">✎</a><button class="delete-event-button" data-delete="${esc(event.id)}" data-name="${esc(title)}" aria-label="Delete demo day" title="Delete demo day">×</button>` : ""}
       <div class="event-main"><h3 class="event-name">${esc(title)}</h3><div class="event-subtitle">Paddle demo day</div></div>
       <div class="event-detail"><span class="event-detail-label">Date</span><span class="event-detail-value">${esc(formatDate(event.event_date))}</span></div>
       <div class="event-detail"><span class="event-detail-label">Time &amp; Duration</span><span class="event-detail-value">${esc(formatTime(event.start_time))} · ${esc(formatDuration(event.duration_minutes))}</span></div>
@@ -44,7 +44,7 @@
       <div class="event-actions">
         <a class="button button-primary" target="_blank" rel="noopener" href="/demo/${encodeURIComponent(event.slug||event.id)}">Visit →</a>
         <button class="button button-secondary" data-copy="${esc(event.id)}">Copy ↗</button><button class="button button-neutral" data-download="${esc(event.id)}">Download ↓</button>
-        ${canAdmin ? `<button class="button button-neutral" data-track="${esc(event.id)}" data-title="${esc(title)}">Track Visitors</button><a class="button button-secondary" href="/demo/?p=edit&amp;d=${encodeURIComponent(event.id)}">Edit</a>` : ""}
+        ${canAdmin ? `<button class="button button-neutral" data-track="${esc(event.id)}" data-title="${esc(title)}">Track Visitors</button>` : ""}
       </div>
     </article>`;
   }
