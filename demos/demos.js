@@ -87,54 +87,79 @@
     })();
     return bebasNeueFontPromise;
   }
+  async function loadPdfJs(){
+    if(window.pdfjsLib?.getDocument)return window.pdfjsLib;
+    if(window.__pbtrkrPdfJsPromise)return window.__pbtrkrPdfJsPromise;
+    window.__pbtrkrPdfJsPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      script.async=true;
+      script.onload=()=>{
+        const pdfjs=window.pdfjsLib;
+        if(!pdfjs?.getDocument){reject(new Error("PDF renderer did not initialize"));return;}
+        pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        resolve(pdfjs);
+      };
+      script.onerror=()=>reject(new Error("Could not load the PDF renderer"));
+      document.head.appendChild(script);
+    });
+    try{return await window.__pbtrkrPdfJsPromise;}
+    catch(error){window.__pbtrkrPdfJsPromise=null;throw error;}
+  }
   async function downloadFlyer(){
     if(!downloadEvent)return;
     const button=$("flyer-download");button.disabled=true;
     try{
       await ensureBebasNeueFont();
-      const templateResponse=await fetch("/demo/flyer-template.webp.txt",{cache:"force-cache"});
-      if(!templateResponse.ok)throw new Error("Flyer template could not be loaded");
-      const templateData=(await templateResponse.text()).trim();
-      const template=new Image();
-      template.src="data:image/webp;base64,"+templateData;
-      await new Promise((resolve,reject)=>{template.onload=resolve;template.onerror=()=>reject(new Error("Flyer template image could not be decoded"));});
-      // Export at 3x the source layout size so the PNG is print/sharing-ready.
-      // Keep the template geometry identical; only the raster output is larger.
-      const exportScale=3;
+      const pdfjs=await loadPdfJs();
+      const response=await fetch("/demo/flyer-template.pdf",{cache:"no-cache"});
+      if(!response.ok)throw new Error("The original PDF flyer template could not be loaded");
+      const pdfBytes=await response.arrayBuffer();
+      const pdf=await pdfjs.getDocument({data:pdfBytes}).promise;
+      const page=await pdf.getPage(1);
+      // Render the original PDF directly. This preserves its source resolution
+      // instead of enlarging the old low-resolution WebP preview.
+      const baseViewport=page.getViewport({scale:1});
+      const targetWidth=2400;
+      const renderScale=targetWidth/baseViewport.width;
+      const viewport=page.getViewport({scale:renderScale});
       const canvas=document.createElement("canvas");
-      canvas.width=631*exportScale;canvas.height=869*exportScale;
-      const ctx=canvas.getContext("2d");
-      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-      ctx.drawImage(template,0,0,canvas.width,canvas.height);
-      ctx.scale(exportScale,exportScale);
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      const ctx=canvas.getContext("2d",{alpha:false});
+      if(!ctx)throw new Error("Could not create the flyer canvas");
+      await page.render({canvasContext:ctx,viewport}).promise;
       const values=[
         flyerDate(downloadEvent.event_date),
         flyerTime(downloadEvent.start_time,downloadEvent.duration_minutes),
         String(downloadEvent.location||"LOCATION TBD").toUpperCase(),
         "PBTRKR.APP/DEMO/"+String(downloadEvent.slug||downloadEvent.id).toUpperCase()
       ];
-      // Match the completed reference: Bebas Neue, 40 pt-equivalent, bold,
-      // centered over each writing line rather than starting at the left edge.
-      const baselines=[690,733,776,819];
+      // Coordinates are proportional to the approved blank flyer layout.
+      // Bebas Neue is embedded locally and rendered at 40px in the reference
+      // 631px-wide layout, scaled only to match the PDF's native page size.
+      const layoutScale=viewport.width/631;
+      const baselines=[690,733,776,819].map(y=>y/869*viewport.height);
+      const maxValueWidth=460*layoutScale;
       ctx.save();
       ctx.fillStyle="#090809";
       ctx.textAlign="center";
       ctx.textBaseline="alphabetic";
       values.forEach((rawValue,index)=>{
         const value=String(rawValue||"").toUpperCase();
-        let size=40;
+        let size=40*layoutScale;
         do{
           ctx.font=size+'px "BEBASNEUE"';
-          if(ctx.measureText(value).width<=460||size<=24)break;
-          size--;
-        }while(size>24);
-        ctx.fillText(value,315.5,baselines[index],460);
+          if(ctx.measureText(value).width<=maxValueWidth||size<=24*layoutScale)break;
+          size-=layoutScale;
+        }while(size>24*layoutScale);
+        ctx.fillText(value,315.5*layoutScale,baselines[index],maxValueWidth);
       });
       ctx.restore();
       const link=document.createElement("a");
       link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||"flyer")+".png";
       link.href=canvas.toDataURL("image/png");
       link.click();
+      page.cleanup();
     }catch(error){console.error("Flyer generation failed",error);notify("Could not generate the flyer. "+(error?.message||"Please try again."));}
     finally{button.disabled=false;}
   }
