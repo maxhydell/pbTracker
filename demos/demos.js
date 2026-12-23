@@ -71,7 +71,7 @@
     if (account) account.textContent = session?.user?.email || "Sign In";
     $("account-email").textContent = session?.user?.email || "Account";
     $("account-role").textContent = isAdmin(session?.user) ? "PBTRKR Administrator" : "Account";
-    $("create-event-button").classList.toggle("is-hidden",!isAdmin(session?.user));
+
     if (!isAdmin(session?.user)) closeAnalytics();
     renderEvents();
   }
