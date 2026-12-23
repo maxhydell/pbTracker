@@ -69,7 +69,7 @@
   function openDownloadModal(id){downloadEvent=events.find(item=>item.id===id);if(!downloadEvent)return;const modal=$("download-modal");modal.classList.remove("is-hidden");document.body.classList.add("download-open");$("download-event-title").textContent=downloadEvent.title||"Demo Day";}
   function closeDownloadModal(){const modal=$("download-modal");if(modal)modal.classList.add("is-hidden");document.body.classList.remove("download-open");downloadEvent=null;}
   function flyerDate(value){if(!value)return "DATE TBD";const [y,m,d]=value.slice(0,10).split("-").map(Number);const dt=new Date(y,m-1,d);return new Intl.DateTimeFormat("en-US",{weekday:"long"}).format(dt).toUpperCase()+" "+m+"/"+d;}
-  function flyerTime(value,duration){const match=String(value||"").match(/^(\\d{1,2}):(\\d{2})/);if(!match)return "TIME TBD";const start=new Date(2000,0,1,+match[1],+match[2]);const end=new Date(start.getTime()+(Number(duration)||90)*60000);const fmt=d=>{let h=d.getHours()%12||12,mm=d.getMinutes(),ap=d.getHours()<12?"AM":"PM";return h+(mm?":"+String(mm).padStart(2,"0"):"")+ap};return fmt(start)+" - "+fmt(end);}
+  function flyerTime(value,duration){const match=String(value||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return "TIME TBD";const start=new Date(2000,0,1,+match[1],+match[2]);const end=new Date(start.getTime()+(Number(duration)||90)*60000);const fmt=d=>{let h=d.getHours()%12||12,mm=d.getMinutes(),ap=d.getHours()<12?"AM":"PM";return h+(mm?":"+String(mm).padStart(2,"0"):"")+ap};return fmt(start)+" - "+fmt(end);}
   function fitCanvasText(ctx,value,maxWidth,startSize,minSize=24){let size=startSize;do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=maxWidth||size<=minSize)break;size-=1}while(size>minSize);return size;}
   async function downloadFlyer(){if(!downloadEvent)return;const button=$("flyer-download");button.disabled=true;try{await document.fonts.load('40px "Bebas Neue"');const canvas=document.createElement("canvas");canvas.width=864;canvas.height=1188;const ctx=canvas.getContext("2d");ctx.fillStyle="#f2efed";ctx.fillRect(0,0,864,1188);
     ctx.save();ctx.translate(276,92);ctx.fillStyle="#d52b3a";ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(35,0);ctx.lineTo(61,16);ctx.lineTo(28,28);ctx.closePath();ctx.fill();ctx.restore();
@@ -184,12 +184,14 @@
       $("analytics-content").innerHTML='<div class="analytics-error"><strong>Analytics could not be loaded.</strong><span>'+esc(error.message||"Please try again.")+'</span></div>';
     }
   }
-  $("download-close").addEventListener("click",closeDownloadModal);$("download-modal").addEventListener("click",event=>{if(event.target===$("download-modal"))closeDownloadModal()});$("flyer-download").addEventListener("click",downloadFlyer);$("placeholder-download").addEventListener("click",downloadPlaceholder);document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeAnalytics();closeDownloadModal()}});\n  $("analytics-close").addEventListener("click",closeAnalytics);
+  $("download-close").addEventListener("click",closeDownloadModal);$("download-modal").addEventListener("click",event=>{if(event.target===$("download-modal"))closeDownloadModal()});$("flyer-download").addEventListener("click",downloadFlyer);$("placeholder-download").addEventListener("click",downloadPlaceholder);document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeAnalytics();closeDownloadModal()}});
+  $("analytics-close").addEventListener("click",closeAnalytics);
   $("visitor-analytics-modal").addEventListener("click",event=>{if(event.target===$("visitor-analytics-modal"))closeAnalytics();});
   document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAnalytics();});
   list.addEventListener("click",event=>{
-    const copy=event.target.closest("[data-copy]"), del=event.target.closest("[data-delete]"), track=event.target.closest("[data-track]");
+    const copy=event.target.closest("[data-copy]"), del=event.target.closest("[data-delete]"), track=event.target.closest("[data-track]"), download=event.target.closest("[data-download]");
     if(copy)copyLink(copy.dataset.copy);
+    if(download)openDownloadModal(download.dataset.download);
     if(del)deleteEvent(del);
     if(track)openAnalytics(track);
   });
