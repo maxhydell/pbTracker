@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const list = $("event-list"), count = $("event-count"), account = $("account-button");
   const popover = $("account-popover"), toast = $("toast");
-  let session = null, events = [], toastTimer = 0, analyticsId = 0;
+  let session = null, events = [], toastTimer = 0, analyticsId = 0, analyticsReturn = null;
   const isAdmin = user => window.PBTRKRAuthorization?.isAdminUser(user) === true;
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -65,11 +65,7 @@
       list.innerHTML = '<div class="state-card">We could not load demo days. Refresh to try again.</div>';
     }
   }
-  function closeAnalytics() {
-    analyticsId++;
-    $("visitor-analytics-modal").classList.add("is-hidden");
-    $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open");
-  }
+  function closeAnalytics() { analyticsId++; $("visitor-analytics-modal").classList.add("is-hidden"); $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open"); if (analyticsReturn?.isConnected) analyticsReturn.focus(); analyticsReturn=null; }
   function syncSession(nextSession) {
     session = nextSession || null;
     if (account) account.textContent = session?.user?.email || "Sign In";
@@ -148,7 +144,7 @@
   }
   async function openAnalytics(button) {
     if(!isAdmin(session?.user))return;
-    const request=++analyticsId, id=button.dataset.track, title=button.dataset.title || "Demo day";
+    const request=++analyticsId, id=button.dataset.track, title=button.dataset.title || "Demo day"; analyticsReturn=button;
     $("visitor-analytics-modal").classList.remove("is-hidden"); document.body.classList.add("analytics-open");
     $("analytics-content").innerHTML='<div class="analytics-loading">Loading visitor analytics…</div>';
     try {
