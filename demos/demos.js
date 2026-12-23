@@ -112,7 +112,60 @@
   }catch(error){console.error("Flyer generation failed",error);notify("Could not generate the flyer. Please try again.");}
   finally{button.disabled=false;}
 }
-function downloadPlaceholder(){if(!downloadEvent)return;const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const c=canvas.getContext("2d");c.fillStyle="#0b1220";c.fillRect(0,0,1080,1350);c.fillStyle="#dc2626";c.fillRect(80,80,920,10);c.fillStyle="#f8fafc";c.textAlign="center";c.font="bold 82px Arial";c.fillText("PBTRKR",540,400);c.font="bold 100px Arial";c.fillText("DEMO DAY",540,560);c.fillStyle="#f87171";c.font="bold 42px Arial";c.fillText("MORE DESIGNS COMING SOON",540,690);c.fillStyle="#a3b2c8";c.font="32px Arial";c.fillText(downloadEvent.title||"Demo Day",540,800);const a=document.createElement("a");a.download="PBTRKR-Demo-Day-Placeholder.png";a.href=canvas.toDataURL("image/png");a.click();}
+async function loadHtml2Canvas(){
+    if(window.html2canvas)return window.html2canvas;
+    if(window.__pbtrkrHtml2CanvasPromise)return window.__pbtrkrHtml2CanvasPromise;
+    window.__pbtrkrHtml2CanvasPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+      script.onload=()=>window.html2canvas?resolve(window.html2canvas):reject(new Error("Screenshot library did not initialize"));
+      script.onerror=()=>reject(new Error("Screenshot library could not be loaded"));
+      document.head.appendChild(script);
+    });
+    return window.__pbtrkrHtml2CanvasPromise;
+  }
+  async function downloadPlaceholder(){
+    if(!downloadEvent)return;
+    const button=$("placeholder-download"),oldLabel=button.textContent;
+    button.disabled=true;button.textContent="Preparing screenshot…";
+    try{
+      await document.fonts.ready;
+      const card=document.querySelector("#app .demo-card");
+      if(!card)throw new Error("The Demo Day page is not ready to capture.");
+      const paddleSection=card.querySelector(".paddle-marquee")?.closest(".section");
+      if(!paddleSection)throw new Error("Could not find the paddle lineup on this Demo Day.");
+      await Promise.all(Array.from(card.querySelectorAll("img")).map(img=>{
+        if(img.complete)return Promise.resolve();
+        return new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,5000)});
+      }));
+      const capture=await loadHtml2Canvas();
+      const source=await capture(card,{backgroundColor:null,scale:2,useCORS:true,allowTaint:false,logging:false,windowWidth:Math.max(document.documentElement.clientWidth,760),onclone:doc=>{
+        const clone=doc.querySelector("#app .demo-card");
+        if(clone){
+          clone.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
+          clone.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none"});
+        }
+      }});
+      // Match the supplied screenshot's page viewport and centered card placement.
+      const width=1640,height=810,cardWidth=654,scale=cardWidth/card.getBoundingClientRect().width;
+      const stage=document.createElement("canvas");stage.width=width;stage.height=height;
+      const ctx=stage.getContext("2d");
+      ctx.fillStyle="#0b1220";ctx.fillRect(0,0,width,height);
+      const glow=ctx.createRadialGradient(260,700,20,260,700,620);
+      glow.addColorStop(0,"rgba(83,28,55,.20)");glow.addColorStop(1,"rgba(11,18,32,0)");
+      ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+      const rect=card.getBoundingClientRect(),sourceScale=source.width/rect.width;
+      const paddleTop=paddleSection.getBoundingClientRect().top-rect.top;
+      const x=(width-cardWidth)/2,y=110-paddleTop*scale;
+      ctx.drawImage(source,0,0,source.width,source.height,x,y,cardWidth,source.height/sourceScale*scale);
+      const link=document.createElement("a");
+      link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||downloadEvent.id)+"-screenshot.png";
+      link.href=stage.toDataURL("image/png");link.click();
+    }catch(error){
+      console.error("Demo Day screenshot failed",error);
+      notify("Could not create the Demo Day screenshot. Please try again.");
+    }finally{button.disabled=false;button.textContent=oldLabel;}
+  }
   function closeAnalytics() { analyticsId++; $("visitor-analytics-modal").classList.add("is-hidden"); $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open"); if (analyticsReturn?.isConnected) analyticsReturn.focus(); analyticsReturn=null; }
   function syncSession(nextSession) {
     session = nextSession || null;
