@@ -31,7 +31,7 @@
     toast.textContent = message; toast.classList.add("is-visible");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("is-visible"),2300);
   }
-  function eventUrl(id) { return new URL("/demo/?d=" + encodeURIComponent(id),location.origin).href; }
+  function eventUrl(id) { return window.location.origin + "/demo/?d=" + encodeURIComponent(id); }
   function renderEvent(event) {
     const title = event.title || "Untitled Demo Day";
     const canAdmin = isAdmin(session?.user);
@@ -95,15 +95,19 @@
   });
   async function copyLink(id) {
     const link=eventUrl(id);
+    const fallbackCopy=()=>{
+      const field=document.createElement("textarea"); field.value=link; field.readOnly=true;
+      field.style.position="fixed"; field.style.left="-9999px"; field.style.top="0";
+      document.body.appendChild(field); field.focus(); field.select(); field.setSelectionRange(0,link.length);
+      const ok=document.execCommand("copy"); field.remove(); return ok;
+    };
     try {
-      if(navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(link);
-      else {
-        const field=document.createElement("textarea"); field.value=link; field.readOnly=true;
-        field.style.position="fixed"; field.style.opacity="0"; document.body.appendChild(field);
-        field.select(); const ok=document.execCommand("copy"); field.remove(); if(!ok)throw Error("Clipboard unavailable");
-      }
+      if(navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(link); }
+        catch { if(!fallbackCopy()) throw Error("Clipboard unavailable"); }
+      } else if(!fallbackCopy()) throw Error("Clipboard unavailable");
       notify("Demo day link copied.");
-    } catch(error){notify("Could not copy the link.");}
+    } catch(error){console.error("Copy demo link failed",error);notify("Could not copy the link. Try opening the demo and copying its address.");}
   }
   async function deleteEvent(button) {
     if(!isAdmin(session?.user))return;
