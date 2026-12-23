@@ -17,3 +17,20 @@
 @keyframes paddle-drift-right{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.paddle-marquee .paddle-grid{animation:none}}
 @media(max-width:600px){.hosted-by{top:19px;right:21px}.demo-header{padding-right:21px;padding-top:74px}.paddle-marquee .paddle-card{width:158px;flex-basis:158px}.paddle-marquee .paddle-image{height:120px}.participants-grid li{min-height:34px;font-size:10px}}
+
+/* Expandable event description. */
+.description-wrap{position:relative}
+.description-collapsed{max-height:112px;overflow:hidden;position:relative}
+.description-toggle{display:inline-flex;margin-top:5px;padding:0;border:0;background:transparent;color:#f87171;font-size:10px;font-weight:800;cursor:pointer}
+.description-toggle:hover{color:#fca5a5;text-decoration:underline}
+.description-toggle[hidden]{display:none}
+/* Consistent paddle centering, card height, and aligned availability labels. */
+.paddle-marquee .paddle-card{display:flex;flex-direction:column;min-height:235px}
+.paddle-marquee .paddle-image{height:135px;min-height:135px;display:flex;align-items:center;justify-content:center;padding:10px}
+.paddle-marquee .paddle-image img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center center}
+.paddle-marquee .paddle-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start;padding:10px}
+.paddle-marquee .paddle-copy strong{width:100%;min-height:2.8em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.paddle-marquee .paddle-copy span{min-height:1.2em}
+.paddle-marquee .paddle-status{margin-top:auto;align-self:flex-start;white-space:nowrap}
+.hosted-by{gap:3px}
+@media(max-width:600px){.description-collapsed{max-height:112px}.paddle-marquee .paddle-card{min-height:225px}.paddle-marquee .paddle-image{height:120px;min-height:120px}}
