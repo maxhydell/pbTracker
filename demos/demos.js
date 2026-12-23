@@ -113,16 +113,30 @@
   finally{button.disabled=false;}
 }
 async function loadHtml2Canvas(){
-    if(window.html2canvas)return window.html2canvas;
+    if(typeof window.html2canvas==="function")return window.html2canvas;
     if(window.__pbtrkrHtml2CanvasPromise)return window.__pbtrkrHtml2CanvasPromise;
-    window.__pbtrkrHtml2CanvasPromise=new Promise((resolve,reject)=>{
-      const script=document.createElement("script");
-      script.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-      script.onload=()=>window.html2canvas?resolve(window.html2canvas):reject(new Error("Screenshot library did not initialize"));
-      script.onerror=()=>reject(new Error("Screenshot library could not be loaded"));
-      document.head.appendChild(script);
-    });
-    return window.__pbtrkrHtml2CanvasPromise;
+    window.__pbtrkrHtml2CanvasPromise=(async()=>{
+      const sources=[
+        "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
+        "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
+      ];
+      let lastError;
+      for(const src of sources){
+        try{
+          await new Promise((resolve,reject)=>{
+            const script=document.createElement("script");
+            script.src=src;script.async=true;
+            script.onload=()=>typeof window.html2canvas==="function"?resolve():reject(new Error("Screenshot library did not initialize"));
+            script.onerror=()=>reject(new Error("Could not load "+src));
+            document.head.appendChild(script);
+          });
+          if(typeof window.html2canvas==="function")return window.html2canvas;
+        }catch(error){lastError=error;console.warn("Screenshot library source failed",src,error);}
+      }
+      throw lastError||new Error("Screenshot library could not be loaded from either CDN");
+    })();
+    try{return await window.__pbtrkrHtml2CanvasPromise;}
+    catch(error){window.__pbtrkrHtml2CanvasPromise=null;throw error;}
   }
   async function downloadPlaceholder(){
     if(!downloadEvent)return;
@@ -134,27 +148,44 @@ async function loadHtml2Canvas(){
       if(!card)throw new Error("The Demo Day page is not ready to capture.");
       const paddleSection=card.querySelector(".paddle-marquee")?.closest(".section");
       if(!paddleSection)throw new Error("Could not find the paddle lineup on this Demo Day.");
-      await Promise.all(Array.from(card.querySelectorAll("img")).map(img=>{
-        if(img.complete)return Promise.resolve();
-        return new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,5000)});
+      const images=Array.from(card.querySelectorAll("img"));
+      await Promise.all(images.map(async img=>{
+        img.loading="eager";
+        if(!img.complete)await new Promise(resolve=>{
+          img.addEventListener("load",resolve,{once:true});
+          img.addEventListener("error",resolve,{once:true});
+          setTimeout(resolve,8000);
+        });
+        if(img.complete&&img.naturalWidth>0&&img.decode){try{await img.decode();}catch{}}
       }));
       const capture=await loadHtml2Canvas();
-      const source=await capture(card,{backgroundColor:null,scale:2,useCORS:true,allowTaint:false,logging:false,windowWidth:Math.max(document.documentElement.clientWidth,760),onclone:doc=>{
-        const clone=doc.querySelector("#app .demo-card");
-        if(clone){
-          clone.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
-          clone.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none"});
+      const rect=card.getBoundingClientRect();
+      if(rect.width<100||rect.height<100)throw new Error("The Demo Day page has not finished laying out.");
+      const source=await capture(card,{
+        backgroundColor:null,scale:2,useCORS:true,allowTaint:false,logging:false,
+        width:Math.ceil(rect.width),height:Math.ceil(rect.height),
+        windowWidth:Math.max(document.documentElement.clientWidth,760),
+        onclone:doc=>{
+          const clone=doc.querySelector("#app .demo-card");
+          if(clone){
+            clone.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
+            clone.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none";track.style.webkitMaskImage="none";track.style.overflow="hidden"});
+            clone.querySelectorAll("img").forEach(img=>{img.loading="eager";img.style.objectFit="contain"});
+          }
         }
-      }});
-      // Match the supplied screenshot's page viewport and centered card placement.
-      const width=1640,height=810,cardWidth=654,scale=cardWidth/card.getBoundingClientRect().width;
+      });
+      if(!source.width||!source.height)throw new Error("Screenshot capture returned an empty image.");
+      // Fixed 1640×810 export: the card is centered and the paddle lineup starts at y=110,
+      // matching the exact viewport composition in the supplied reference.
+      const width=1640,height=810,cardWidth=654,scale=cardWidth/rect.width;
       const stage=document.createElement("canvas");stage.width=width;stage.height=height;
       const ctx=stage.getContext("2d");
+      if(!ctx)throw new Error("Could not create the screenshot canvas.");
       ctx.fillStyle="#0b1220";ctx.fillRect(0,0,width,height);
       const glow=ctx.createRadialGradient(260,700,20,260,700,620);
       glow.addColorStop(0,"rgba(83,28,55,.20)");glow.addColorStop(1,"rgba(11,18,32,0)");
       ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
-      const rect=card.getBoundingClientRect(),sourceScale=source.width/rect.width;
+      const sourceScale=source.width/rect.width;
       const paddleTop=paddleSection.getBoundingClientRect().top-rect.top;
       const x=(width-cardWidth)/2,y=110-paddleTop*scale;
       ctx.drawImage(source,0,0,source.width,source.height,x,y,cardWidth,source.height/sourceScale*scale);
@@ -163,7 +194,7 @@ async function loadHtml2Canvas(){
       link.href=stage.toDataURL("image/png");link.click();
     }catch(error){
       console.error("Demo Day screenshot failed",error);
-      notify("Could not create the Demo Day screenshot. Please try again.");
+      notify("Screenshot failed: "+(error?.message||String(error)).slice(0,150));
     }finally{button.disabled=false;button.textContent=oldLabel;}
   }
   function closeAnalytics() { analyticsId++; $("visitor-analytics-modal").classList.add("is-hidden"); $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open"); if (analyticsReturn?.isConnected) analyticsReturn.focus(); analyticsReturn=null; }
