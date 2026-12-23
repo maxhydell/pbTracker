@@ -32,3 +32,21 @@
 .edit-event-icon:hover{background:#ef646d2a;border-color:#f87171}
 @media(max-width:980px){.event-card{padding-top:43px}}
 @media(max-width:720px){.event-card{padding-top:43px}}
+
+
+/* Keep the edit pencil in the corner without reserving a full row above the event title. */
+.event-card{
+  grid-template-columns:minmax(210px,1.45fr) minmax(120px,.8fr) minmax(165px,1fr) minmax(150px,1fr) minmax(250px,1.55fr);
+  padding:13px 17px;
+  gap:15px;
+}
+.event-main{padding-left:34px}
+.edit-event-icon{left:9px;top:9px}
+@media(max-width:900px){
+  .event-card{grid-template-columns:1fr 1fr;padding:13px 14px}
+  .event-main{padding-left:34px}
+}
+@media(max-width:620px){
+  .event-card{grid-template-columns:1fr 1fr;padding:13px 14px}
+  .event-main{padding-left:34px}
+}
