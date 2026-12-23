@@ -6,7 +6,7 @@
   <script>
     (function () {
       var path = window.location.pathname || "";
-      var demoMatch = path.match(/^\/demo\/([^/]+)\/?$/i);
+      var demoMatch = path.match(/^\/demo\/([^/.]+)\/?$/i);
       if (demoMatch) { window.location.replace("/demo/?slug=" + encodeURIComponent(demoMatch[1]) + "&pretty=1" + window.location.hash); return; }
 
       var clinicMatch = path.match(/^\/clinic\/([^/]+)\/?$/i);
