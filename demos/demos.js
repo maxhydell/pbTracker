@@ -90,11 +90,23 @@
       [String(downloadEvent.location||"LOCATION TBD").toUpperCase()],
       ["PBTRKR.APP/DEMO/"+String(downloadEvent.slug||downloadEvent.id).toUpperCase()]
     ];
-    const ys=[675,718,760,803];
-    lines.forEach(([value],i)=>{
-      let size=40;ctx.textAlign="left";ctx.fillStyle="#090809";
-      do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=466||size<=22)break;size--;}while(size>22);
-      ctx.fillText(value,106,ys[i]);
+    // The template has fixed labels on the left and writing lines on the right.
+    // Keep all event values inside that right-hand column and baseline them to each line.
+    const baselines=[706,749,792,835];
+    const valueX=184;
+    const maxValueWidth=390;
+    lines.forEach(([rawValue],i)=>{
+      const value=String(rawValue||"").toUpperCase();
+      let size=40;
+      ctx.textAlign="left";
+      ctx.textBaseline="alphabetic";
+      ctx.fillStyle="#090809";
+      do {
+        ctx.font=size+'px "Bebas Neue"';
+        if(ctx.measureText(value).width<=maxValueWidth||size<=24)break;
+        size--;
+      } while(size>24);
+      ctx.fillText(value,valueX,baselines[i],maxValueWidth);
     });
     const link=document.createElement("a");link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||"flyer")+".png";link.href=canvas.toDataURL("image/png");link.click();
   }catch(error){console.error("Flyer generation failed",error);notify("Could not generate the flyer. Please try again.");}
