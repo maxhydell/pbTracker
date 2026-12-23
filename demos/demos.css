@@ -25,3 +25,10 @@
 .download-option .button{width:100%;min-height:36px;font-size:10px}
 .download-close{position:absolute;top:15px;right:15px;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:#ffffff08;color:white;font-size:21px;cursor:pointer}
 @media(max-width:520px){.download-panel{padding:20px 14px}.download-options{grid-template-columns:1fr}.download-preview{height:150px}}
+
+/* Compact pencil edit control in the card's upper-left corner. */
+.event-card{padding-top:43px}
+.edit-event-icon{position:absolute;left:9px;top:9px;width:28px;height:28px;display:grid;place-items:center;border:1px solid #f8717155;border-radius:8px;background:#ef646d12;color:#ff9aa0;font-size:18px;line-height:1}
+.edit-event-icon:hover{background:#ef646d2a;border-color:#f87171}
+@media(max-width:980px){.event-card{padding-top:43px}}
+@media(max-width:720px){.event-card{padding-top:43px}}
