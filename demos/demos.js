@@ -71,44 +71,30 @@
   function flyerDate(value){if(!value)return "DATE TBD";const [y,m,d]=value.slice(0,10).split("-").map(Number);const dt=new Date(y,m-1,d);return new Intl.DateTimeFormat("en-US",{weekday:"long"}).format(dt).toUpperCase()+" "+m+"/"+d;}
   function flyerTime(value,duration){const match=String(value||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return "TIME TBD";const start=new Date(2000,0,1,+match[1],+match[2]);const end=new Date(start.getTime()+(Number(duration)||90)*60000);const fmt=d=>{let h=d.getHours()%12||12,mm=d.getMinutes(),ap=d.getHours()<12?"AM":"PM";return h+(mm?":"+String(mm).padStart(2,"0"):"")+ap};return fmt(start)+" - "+fmt(end);}
   function fitCanvasText(ctx,value,maxWidth,startSize,minSize=24){let size=startSize;do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=maxWidth||size<=minSize)break;size-=1}while(size>minSize);return size;}
-  function drawFlyerPaddle(ctx,x,y,angle,edge,accent){
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  ctx.fillStyle="#f8f8f7";ctx.strokeStyle="#aeb3b5";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-16,65,32,165,13);ctx.fill();ctx.stroke();
-  ctx.fillStyle="#f4f4f2";ctx.fillRect(-11,190,22,24);
-  ctx.fillStyle=edge;ctx.beginPath();ctx.roundRect(-61,-155,122,235,36);ctx.fill();
-  ctx.fillStyle="#16191d";ctx.beginPath();ctx.roundRect(-55,-149,110,223,31);ctx.fill();
-  ctx.strokeStyle=accent;ctx.lineWidth=9;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-37,-65);ctx.bezierCurveTo(-4,-110,31,-110,40,-77);ctx.bezierCurveTo(24,-45,-15,-32,-35,-3);ctx.stroke();
-  ctx.strokeStyle="#d9e0e5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-35,42);ctx.quadraticCurveTo(0,58,35,42);ctx.stroke();
-  ctx.fillStyle="#f2f4f6";ctx.font='italic 700 10px "DM Sans"';ctx.textAlign="center";ctx.fillText("SELKIRK",0,-119);
-  ctx.restore();
-}
-async function downloadFlyer(){
+  async function downloadFlyer(){
   if(!downloadEvent)return;
   const button=$("flyer-download");button.disabled=true;
   try{
     await document.fonts.load('40px "Bebas Neue"');
+    const templateResponse=await fetch("/demo/flyer-template.webp.txt",{cache:"force-cache"});
+    if(!templateResponse.ok)throw new Error("Flyer template could not be loaded");
+    const templateData=(await templateResponse.text()).trim();
+    const template=new Image();
+    template.src="data:image/webp;base64,"+templateData;
+    await new Promise((resolve,reject)=>{template.onload=resolve;template.onerror=()=>reject(new Error("Flyer template image could not be decoded"));});
     const canvas=document.createElement("canvas");canvas.width=631;canvas.height=869;
-    const ctx=canvas.getContext("2d");
-    ctx.fillStyle="#f0eeec";ctx.fillRect(0,0,631,869);
-    ctx.fillStyle="#d42b3e";ctx.beginPath();ctx.moveTo(206,61);ctx.lineTo(237,51);ctx.lineTo(263,66);ctx.lineTo(232,78);ctx.closePath();ctx.fill();
-    ctx.fillStyle="#171517";ctx.textAlign="left";ctx.font='italic 800 29px "DM Sans"';ctx.fillText("SELKIRK",275,72);
-    ctx.textAlign="center";ctx.font='145px "Bebas Neue"';ctx.fillText("DEMO DAY",315,210);
-    ctx.font='40px "Bebas Neue"';ctx.fillText("TRY SELKIRK PADDLES",315,255);
-    drawFlyerPaddle(ctx,128,424,-.20,"#dc2543","#d92b4a");
-    drawFlyerPaddle(ctx,220,414,-.09,"#12a9c8","#27b9d6");
-    drawFlyerPaddle(ctx,313,408,.02,"#17191c","#ef477b");
-    drawFlyerPaddle(ctx,406,414,.10,"#b7d52b","#b8d92c");
-    drawFlyerPaddle(ctx,500,425,.18,"#367fc4","#5da6e5");
-    ctx.fillStyle="#292628";ctx.textAlign="center";ctx.font='600 21px "DM Sans"';
-    ctx.fillText("Join us for a fun day of pickleball",315,613);
-    ctx.fillText("and try out our paddles",315,636);
-    const lines=[["DATE:",flyerDate(downloadEvent.event_date)],["TIME:",flyerTime(downloadEvent.start_time,downloadEvent.duration_minutes)],["LOCATION:",String(downloadEvent.location||"LOCATION TBD").toUpperCase()],["RSVP AT:","PBTRKR.APP/DEMO/"+String(downloadEvent.slug||downloadEvent.id).toUpperCase()]];
+    const ctx=canvas.getContext("2d");ctx.drawImage(template,0,0,631,869);
+    const lines=[
+      [flyerDate(downloadEvent.event_date)],
+      [flyerTime(downloadEvent.start_time,downloadEvent.duration_minutes)],
+      [String(downloadEvent.location||"LOCATION TBD").toUpperCase()],
+      ["PBTRKR.APP/DEMO/"+String(downloadEvent.slug||downloadEvent.id).toUpperCase()]
+    ];
     const ys=[675,718,760,803];
-    lines.forEach(([label,value],i)=>{
-      const y=ys[i];ctx.textAlign="left";ctx.fillStyle="#242124";ctx.font='22px "Bebas Neue"';ctx.fillText(label,39,y);
-      ctx.strokeStyle="#4c4848";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(102,y+3);ctx.lineTo(581,y+3);ctx.stroke();
-      let size=40;do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=465||size<=23)break;size--}while(size>23);
-      ctx.fillStyle="#090809";ctx.fillText(value,106,y+2);
+    lines.forEach(([value],i)=>{
+      let size=40;ctx.textAlign="left";ctx.fillStyle="#090809";
+      do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=466||size<=22)break;size--;}while(size>22);
+      ctx.fillText(value,106,ys[i]);
     });
     const link=document.createElement("a");link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||"flyer")+".png";link.href=canvas.toDataURL("image/png");link.click();
   }catch(error){console.error("Flyer generation failed",error);notify("Could not generate the flyer. Please try again.");}
