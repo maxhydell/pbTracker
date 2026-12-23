@@ -108,7 +108,7 @@
       ];
       // Match the completed reference: Bebas Neue, 40 pt-equivalent, bold,
       // centered over each writing line rather than starting at the left edge.
-      const baselines=[706,749,792,835];
+      const baselines=[690,733,776,819];
       ctx.save();
       ctx.fillStyle="#090809";
       ctx.textAlign="center";
