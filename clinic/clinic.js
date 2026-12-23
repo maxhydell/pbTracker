@@ -602,11 +602,17 @@
   }
 
   function getAuthRedirectUrl() {
-    const redirectUrl = new URL(AUTH_REDIRECT_URL);
-    if (new URLSearchParams(window.location.search).get("next") === "create") {
-      redirectUrl.searchParams.set("next", "create");
+    const parameters = new URLSearchParams(window.location.search);
+    const next = parameters.get("next");
+    if (["create", "demos", "demos-create", "demos-edit"].includes(next)) {
+      const redirectUrl = new URL(AUTH_REDIRECT_URL);
+      redirectUrl.searchParams.set("next", next);
+      if (next === "demos-edit" && parameters.get("d")) {
+        redirectUrl.searchParams.set("d", parameters.get("d"));
+      }
+      return redirectUrl.href;
     }
-    return redirectUrl.href;
+    return AUTH_REDIRECT_URL;
   }
 
   async function signOut() {
@@ -638,10 +644,17 @@
   function handleAuthSession(session, authEvent = "INITIAL_SESSION") {
     if (currentRoute === "auth") {
       syncAuthState(session);
-      const next = new URLSearchParams(window.location.search).get("next");
-      if (next === "create" && isClinicAdmin(session?.user)) {
+      const parameters = new URLSearchParams(window.location.search);
+      const next = parameters.get("next");
+      if (isClinicAdmin(session?.user) && next === "create") {
         window.location.replace("/clinic/?p=create");
-      } else if (session?.user && authEvent === "SIGNED_IN" && next !== "create") {
+      } else if (isClinicAdmin(session?.user) && next === "demos-create") {
+        window.location.replace("/demo/?p=create");
+      } else if (isClinicAdmin(session?.user) && next === "demos-edit" && parameters.get("d")) {
+        window.location.replace("/demo/?p=edit&d=" + encodeURIComponent(parameters.get("d")));
+      } else if (isClinicAdmin(session?.user) && next === "demos") {
+        window.location.replace("/demos/");
+      } else if (session?.user && authEvent === "SIGNED_IN" && !["create", "demos", "demos-create", "demos-edit"].includes(next)) {
         window.location.replace("/clinics/");
       }
       return;
