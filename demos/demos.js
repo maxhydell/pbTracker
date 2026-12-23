@@ -31,7 +31,7 @@
     toast.textContent = message; toast.classList.add("is-visible");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("is-visible"),2300);
   }
-  function eventUrl(id) { return window.location.origin + "/demo/?d=" + encodeURIComponent(id); }
+  function eventUrl(eventOrId) { const event=typeof eventOrId==="string"?events.find(item=>item.id===eventOrId):eventOrId;return window.location.origin + "/demo/" + encodeURIComponent(event?.slug||event?.id||eventOrId); }
   function renderEvent(event) {
     const title = event.title || "Untitled Demo Day";
     const canAdmin = isAdmin(session?.user);
@@ -42,8 +42,8 @@
       <div class="event-detail"><span class="event-detail-label">Time &amp; Duration</span><span class="event-detail-value">${esc(formatTime(event.start_time))} · ${esc(formatDuration(event.duration_minutes))}</span></div>
       <div class="event-detail event-location"><span class="event-detail-label">Location</span><span class="event-detail-value">${esc(event.location)}</span><span class="event-detail-sub">${esc(event.address || "")}</span></div>
       <div class="event-actions">
-        <a class="button button-primary" target="_blank" rel="noopener" href="/demo/?d=${encodeURIComponent(event.id)}">Visit →</a>
-        <button class="button button-secondary" data-copy="${esc(event.id)}">Copy ↗</button>
+        <a class="button button-primary" target="_blank" rel="noopener" href="/demo/${encodeURIComponent(event.slug||event.id)}">Visit →</a>
+        <button class="button button-secondary" data-copy="${esc(event.id)}">Copy ↗</button><button class="button button-neutral" data-download="${esc(event.id)}">Download ↓</button>
         ${canAdmin ? `<button class="button button-neutral" data-track="${esc(event.id)}" data-title="${esc(title)}">Track Visitors</button><a class="button button-secondary" href="/demo/?p=edit&amp;d=${encodeURIComponent(event.id)}">Edit</a>` : ""}
       </div>
     </article>`;
@@ -65,6 +65,25 @@
       list.innerHTML = '<div class="state-card">We could not load demo days. Refresh to try again.</div>';
     }
   }
+  let downloadEvent=null;
+  function openDownloadModal(id){downloadEvent=events.find(item=>item.id===id);if(!downloadEvent)return;const modal=$("download-modal");modal.classList.remove("is-hidden");document.body.classList.add("download-open");$("download-event-title").textContent=downloadEvent.title||"Demo Day";}
+  function closeDownloadModal(){const modal=$("download-modal");if(modal)modal.classList.add("is-hidden");document.body.classList.remove("download-open");downloadEvent=null;}
+  function flyerDate(value){if(!value)return "DATE TBD";const [y,m,d]=value.slice(0,10).split("-").map(Number);const dt=new Date(y,m-1,d);return new Intl.DateTimeFormat("en-US",{weekday:"long"}).format(dt).toUpperCase()+" "+m+"/"+d;}
+  function flyerTime(value,duration){const match=String(value||"").match(/^(\\d{1,2}):(\\d{2})/);if(!match)return "TIME TBD";const start=new Date(2000,0,1,+match[1],+match[2]);const end=new Date(start.getTime()+(Number(duration)||90)*60000);const fmt=d=>{let h=d.getHours()%12||12,mm=d.getMinutes(),ap=d.getHours()<12?"AM":"PM";return h+(mm?":"+String(mm).padStart(2,"0"):"")+ap};return fmt(start)+" - "+fmt(end);}
+  function fitCanvasText(ctx,value,maxWidth,startSize,minSize=24){let size=startSize;do{ctx.font=size+'px "Bebas Neue"';if(ctx.measureText(value).width<=maxWidth||size<=minSize)break;size-=1}while(size>minSize);return size;}
+  async function downloadFlyer(){if(!downloadEvent)return;const button=$("flyer-download");button.disabled=true;try{await document.fonts.load('40px "Bebas Neue"');const canvas=document.createElement("canvas");canvas.width=864;canvas.height=1188;const ctx=canvas.getContext("2d");ctx.fillStyle="#f2efed";ctx.fillRect(0,0,864,1188);
+    ctx.save();ctx.translate(276,92);ctx.fillStyle="#d52b3a";ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(35,0);ctx.lineTo(61,16);ctx.lineTo(28,28);ctx.closePath();ctx.fill();ctx.restore();
+    ctx.fillStyle="#171517";ctx.textAlign="left";ctx.font='italic 800 37px "DM Sans"';ctx.fillText("SELKIRK",365,111);
+    ctx.textAlign="center";ctx.font='150px "Bebas Neue"';ctx.fillText("DEMO DAY",432,258);ctx.font='42px "Bebas Neue"';ctx.fillText("TRY SELKIRK PADDLES",432,322);
+    const paddles=(downloadEvent.paddles||[]).slice(0,6);const loaded=await Promise.all(paddles.map(p=>new Promise(resolve=>{if(!p.image)return resolve(null);const im=new Image();im.crossOrigin="anonymous";im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=p.image})));
+    const positions=[{x:82,y:365,w:180,h:330,r:-.16},{x:205,y:350,w:180,h:350,r:-.09},{x:330,y:350,w:180,h:350,r:0},{x:455,y:350,w:180,h:350,r:.08},{x:580,y:360,w:175,h:335,r:.16},{x:675,y:380,w:130,h:300,r:.21}];
+    loaded.forEach((im,i)=>{if(!im)return;const p=positions[i]||positions[5];ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);ctx.rotate(p.r);const scale=Math.min(p.w/im.width,p.h/im.height);const w=im.width*scale,h=im.height*scale;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()});
+    ctx.fillStyle="#282326";ctx.textAlign="center";ctx.font='600 24px "DM Sans"';ctx.fillText("Join us for a fun day of pickleball",432,785);ctx.fillText("and try out our paddles",432,816);
+    const lines=[["DATE:",flyerDate(downloadEvent.event_date)],["TIME:",flyerTime(downloadEvent.start_time,downloadEvent.duration_minutes)],["LOCATION:",String(downloadEvent.location||"LOCATION TBD").toUpperCase()],["RSVP AT:","PBTRKR.APP/DEMO/"+String(downloadEvent.slug||downloadEvent.id).toUpperCase()]];
+    const ys=[930,1010,1090,1170];lines.forEach(([label,value],i)=>{const y=ys[i];ctx.textAlign="left";ctx.fillStyle="#242124";ctx.font='31px "Bebas Neue"';ctx.fillText(label,72,y);ctx.strokeStyle="#514c4c";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(185,y+4);ctx.lineTo(800,y+4);ctx.stroke();const size=fitCanvasText(ctx,value,610,60,24);ctx.font=size+'px "Bebas Neue"';ctx.fillStyle="#090809";ctx.fillText(value,190,y+2)});
+    const link=document.createElement("a");link.download="PBTRKR-Demo-Day-"+(downloadEvent.slug||"flyer")+".png";link.href=canvas.toDataURL("image/png");link.click();
+  }catch(error){console.error("Flyer generation failed",error);notify("Could not generate the flyer. Please try again.");}finally{button.disabled=false}}
+  function downloadPlaceholder(){if(!downloadEvent)return;const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const c=canvas.getContext("2d");c.fillStyle="#0b1220";c.fillRect(0,0,1080,1350);c.fillStyle="#dc2626";c.fillRect(80,80,920,10);c.fillStyle="#f8fafc";c.textAlign="center";c.font="bold 82px Arial";c.fillText("PBTRKR",540,400);c.font="bold 100px Arial";c.fillText("DEMO DAY",540,560);c.fillStyle="#f87171";c.font="bold 42px Arial";c.fillText("MORE DESIGNS COMING SOON",540,690);c.fillStyle="#a3b2c8";c.font="32px Arial";c.fillText(downloadEvent.title||"Demo Day",540,800);const a=document.createElement("a");a.download="PBTRKR-Demo-Day-Placeholder.png";a.href=canvas.toDataURL("image/png");a.click();}
   function closeAnalytics() { analyticsId++; $("visitor-analytics-modal").classList.add("is-hidden"); $("analytics-content").innerHTML = ""; document.body.classList.remove("analytics-open"); if (analyticsReturn?.isConnected) analyticsReturn.focus(); analyticsReturn=null; }
   function syncSession(nextSession) {
     session = nextSession || null;
@@ -165,7 +184,7 @@
       $("analytics-content").innerHTML='<div class="analytics-error"><strong>Analytics could not be loaded.</strong><span>'+esc(error.message||"Please try again.")+'</span></div>';
     }
   }
-  $("analytics-close").addEventListener("click",closeAnalytics);
+  $("download-close").addEventListener("click",closeDownloadModal);$("download-modal").addEventListener("click",event=>{if(event.target===$("download-modal"))closeDownloadModal()});$("flyer-download").addEventListener("click",downloadFlyer);$("placeholder-download").addEventListener("click",downloadPlaceholder);document.addEventListener("keydown",event=>{if(event.key==="Escape"){closeAnalytics();closeDownloadModal()}});\n  $("analytics-close").addEventListener("click",closeAnalytics);
   $("visitor-analytics-modal").addEventListener("click",event=>{if(event.target===$("visitor-analytics-modal"))closeAnalytics();});
   document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAnalytics();});
   list.addEventListener("click",event=>{
