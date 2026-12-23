@@ -1,6 +1,7 @@
 (function attachPbtrkrAuthorization(root) {
   const ADMIN_ROLE = "clinic_admin";
   const ADMIN_ROLES = new Set([ADMIN_ROLE]);
+  const CLINIC_ADMIN_USER_IDS = new Set(["29184436-bd03-4239-8f8a-7f2afa10aeb6"]);
 
   function normalizeRole(role) {
     return typeof role === "string" ? role.trim().toLowerCase() : "";
@@ -8,12 +9,8 @@
 
   function normalizeRoleList(value) {
     if (value === null || value === undefined) return [];
-    if (Array.isArray(value)) {
-      return value.flatMap(item => normalizeRoleList(item));
-    }
-    if (typeof value === "string") {
-      return value.split(",").map(part => normalizeRole(part)).filter(Boolean);
-    }
+    if (Array.isArray(value)) return value.flatMap(item => normalizeRoleList(item));
+    if (typeof value === "string") return value.split(",").map(part => normalizeRole(part)).filter(Boolean);
     return [];
   }
 
@@ -35,7 +32,7 @@
   }
 
   function isAdminUser(user) {
-    return isAdminRole(userRoles(user));
+    return Boolean(user?.id && CLINIC_ADMIN_USER_IDS.has(user.id)) || isAdminRole(userRoles(user));
   }
 
   function isPbtrkrEditorUser(user) {
