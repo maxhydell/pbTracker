@@ -98,8 +98,15 @@
       const template=new Image();
       template.src="data:image/webp;base64,"+templateData;
       await new Promise((resolve,reject)=>{template.onload=resolve;template.onerror=()=>reject(new Error("Flyer template image could not be decoded"));});
-      const canvas=document.createElement("canvas");canvas.width=631;canvas.height=869;
-      const ctx=canvas.getContext("2d");ctx.drawImage(template,0,0,631,869);
+      // Export at 3x the source layout size so the PNG is print/sharing-ready.
+      // Keep the template geometry identical; only the raster output is larger.
+      const exportScale=3;
+      const canvas=document.createElement("canvas");
+      canvas.width=631*exportScale;canvas.height=869*exportScale;
+      const ctx=canvas.getContext("2d");
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+      ctx.drawImage(template,0,0,canvas.width,canvas.height);
+      ctx.scale(exportScale,exportScale);
       const values=[
         flyerDate(downloadEvent.event_date),
         flyerTime(downloadEvent.start_time,downloadEvent.duration_minutes),
@@ -117,7 +124,7 @@
         const value=String(rawValue||"").toUpperCase();
         let size=40;
         do{
-          ctx.font='bold '+size+'px "BEBASNEUE"';
+          ctx.font=size+'px "BEBASNEUE"';
           if(ctx.measureText(value).width<=460||size<=24)break;
           size--;
         }while(size>24);
@@ -168,7 +175,9 @@ async function loadHtml2Canvas(){
       // in a same-origin iframe before trying to capture its event card.
       frame=document.createElement("iframe");
       frame.setAttribute("aria-hidden","true");
-      Object.assign(frame.style,{position:"fixed",left:"-20000px",top:"0",width:"1640px",height:"810px",border:"0",opacity:"0",pointerEvents:"none"});
+      // Keep the same-origin capture page rendered behind the download dialog.
+      // Fully transparent/off-screen iframes can be skipped by browser paint/compositing.
+      Object.assign(frame.style,{position:"fixed",left:"0",top:"0",width:"1640px",height:"810px",border:"0",opacity:"1",visibility:"visible",pointerEvents:"none",zIndex:"55",background:"#0b1220"});
       frame.src=eventUrl(downloadEvent);
       document.body.appendChild(frame);
       await new Promise((resolve,reject)=>{
@@ -188,6 +197,10 @@ async function loadHtml2Canvas(){
       }
       if(!card||!paddleSection)throw new Error("The Demo Day page did not finish rendering its event and paddle lineup.");
       await doc.fonts?.ready;
+      // Let layout, image decoding, and the first animation frame settle before capture.
+      await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
+      card.querySelectorAll(".paddle-grid").forEach(grid=>{grid.style.animation="none";grid.style.transform="none"});
+      card.querySelectorAll(".paddle-marquee").forEach(track=>{track.style.maskImage="none";track.style.webkitMaskImage="none"});
       await Promise.all(Array.from(card.querySelectorAll("img")).map(async img=>{
         img.loading="eager";
         if(!img.complete)await new Promise(resolve=>{
