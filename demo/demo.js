@@ -12,7 +12,7 @@ const isAdmin=user=>window.PBTRKRAuthorization?.isAdminUser(user)===true;
 const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 function toastMsg(message){toast.textContent=message;toast.classList.add("show");setTimeout(()=>toast.classList.remove("show"),2300)}
 function showState(message){app.innerHTML='<div class="state-panel">'+esc(message)+'</div>'}
-function adminGate(){location.replace("/clinic/?p=auth&next=demos")}
+function adminGate(){const next=mode==="edit"&&eventId?"demos-edit":"demos-create";const login=new URL("/clinic/?p=auth",location.origin);login.searchParams.set("next",next);if(next==="demos-edit")login.searchParams.set("d",eventId);location.replace(login.href)}
 function dateLabel(value){if(!value)return"Date TBD";let[y,m,d]=value.slice(0,10).split("-").map(Number);return new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date(y,m-1,d))}
 function timeLabel(value){let m=String(value||"").match(/^(\d{1,2}):(\d{2})/);return m?new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit"}).format(new Date(2000,0,1,+m[1],+m[2])):"Time TBD"}
 function durationLabel(value){let n=Number(value);return n?(n>=60?(n%60?Math.floor(n/60)+" hr "+n%60+" min":n/60+" hr"):n+" min"):"Duration TBD"}
