@@ -4,9 +4,11 @@ create table if not exists public.demo_saved_locations (
   name text not null check (char_length(btrim(name)) between 1 and 160),
   address text not null check (char_length(btrim(address)) between 5 and 300),
   created_by uuid references auth.users(id) on delete set null,
-  created_at timestamptz not null default now(),
-  constraint demo_saved_locations_name_unique unique (lower(name))
+  created_at timestamptz not null default now()
 );
+
+create unique index if not exists demo_saved_locations_name_unique
+  on public.demo_saved_locations (lower(name));
 
 alter table public.demo_saved_locations enable row level security;
 revoke all on table public.demo_saved_locations from anon, authenticated;
