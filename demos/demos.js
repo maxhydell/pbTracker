@@ -57,7 +57,7 @@
     if (!db) { list.innerHTML = '<div class="state-card">Demo service unavailable.</div>'; return; }
     try {
       const {data,error} = await db.from("demo_events").select("*")
-        .eq("status","published").order("event_date",{ascending:true}).order("start_time",{ascending:true});
+        .eq("status","published").order("event_date",{ascending:false}).order("start_time",{ascending:false}).order("created_at",{ascending:false});
       if (error) throw error;
       events = data || []; renderEvents();
     } catch (error) {
